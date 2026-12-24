@@ -71,7 +71,12 @@ app.post("/api/reply",requireAdmin,async(req,res)=>{
   if(!emailId||!message||!String(message).trim())return res.status(400).json({error:"ইমেইল নির্বাচন করে রিপ্লাই লিখুন।"});
   if(!/^[a-zA-Z0-9-]{8,100}$/.test(emailId))return res.status(400).json({error:"ভুল Email ID"});
   const original=await resendRequest("/emails/receiving/"+encodeURIComponent(emailId));
-  const headers=original.headers||{};\n  const replyHeader=headers["reply-to"]||headers["Reply-To"]||headers["REPLY-TO"];\n  const source=Array.isArray(replyHeader)?replyHeader[0]:replyHeader;\n  const match=String(source||original.from||"").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);\n  if(!match)throw new Error("প্রেরকের বৈধ Reply-To/From ঠিকানা পাওয়া যায়নি।");\n  const recipient=[match[0]];
+  const headers=original.headers||{};
+  const replyHeader=headers["reply-to"]||headers["Reply-To"]||headers["REPLY-TO"];
+  const source=Array.isArray(replyHeader)?replyHeader[0]:replyHeader;
+  const match=String(source||original.from||"").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  if(!match)throw new Error("প্রেরকের বৈধ Reply-To/From ঠিকানা পাওয়া যায়নি।");
+  const recipient=[match[0]];
   const safeName=String(fromName||"Saiful Ahmed").replace(/[<>\\r\\n"]/g,"").trim().slice(0,80)||"Saiful Ahmed";
   const subject=/^re:/i.test(original.subject||"")?original.subject:"Re: "+(original.subject||"(No subject)");
   const payload={from:safeName+" <"+(process.env.MAIL_FROM||"onboarding@resend.dev")+">",to:Array.isArray(recipient)?recipient:[recipient],subject,text:String(message).trim()};
