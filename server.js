@@ -102,5 +102,23 @@ app.get("/api/hosting/status",requireAdmin,(req,res)=>res.json({
  limits:"Free plan: 1 mailbox, 1 custom domain, 250 MB, 1,000 API emails/month (50/day cap).",
  warning:"Mailry setup is separate from the Resend sender and reply inbox."
 }));
+
+// Domain Manager readiness. Credentials remain server-side in Render Environment.
+app.get("/api/domain/status",requireAdmin,(req,res)=>res.json({
+ provider:"Cloudflare DNS",
+ configured:!!(process.env.CLOUDFLARE_API_TOKEN&&process.env.CLOUDFLARE_ZONE_ID),
+ tokenConfigured:!!process.env.CLOUDFLARE_API_TOKEN,
+ zoneConfigured:!!process.env.CLOUDFLARE_ZONE_ID,
+ note:"DNS management requires a domain/zone you control and a Cloudflare API token. This status endpoint does not register or purchase domains."
+}));
+app.get("/api/hosting/manager-status",requireAdmin,(req,res)=>res.json({
+ provider:"HestiaCP",
+ configured:!!(process.env.HESTIA_HOST&&process.env.HESTIA_USER&&process.env.HESTIA_PASSWORD),
+ hostConfigured:!!process.env.HESTIA_HOST,
+ userConfigured:!!process.env.HESTIA_USER,
+ passwordConfigured:!!process.env.HESTIA_PASSWORD,
+ note:"Hosting account automation requires an active VPS with HestiaCP and its API enabled. No hosting accounts are created by this status endpoint."
+}));
+
 app.get("/health",(req,res)=>res.json({ok:true}));
 app.listen(process.env.PORT||3000,"0.0.0.0",()=>console.log("Smart Email Sender started"));
