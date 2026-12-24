@@ -28,34 +28,20 @@ app.post("/api/send",upload.array("attachments",5),async(req,res)=>{
  }catch(e){console.error(e);return res.status(500).json({error:"সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।"});}
 });
 
-// Starter hosting manager: demo records only, not real DNS or mailbox provisioning.
-const hosting={domains:[],mailboxes:[]};
-function hostingAuth(req,res,next){
+// Mailry integration: real hosted mailbox/API, credentials stay server-side.
+function mailryAuth(req,res,next){
  if(!process.env.ADMIN_KEY||req.get("x-admin-key")!==process.env.ADMIN_KEY)return res.status(401).json({error:"ভুল অ্যাক্সেস কী।"});
  next();
 }
-app.get("/api/hosting/status",hostingAuth,(req,res)=>res.json({mode:"demo",providerConnected:false,warning:"এটি ডেমো ম্যানেজার। কোনো বাস্তব DNS, mailbox বা hosting account তৈরি হচ্ছে না।",domains:hosting.domains,mailboxes:hosting.mailboxes}));
-app.post("/api/hosting/domains",hostingAuth,(req,res)=>{
- const domain=String(req.body.domain||"").trim().toLowerCase();
- if(!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))return res.status(400).json({error:"সঠিক ডোমেইন লিখুন।"});
- if(hosting.domains.some(x=>x.domain===domain))return res.status(409).json({error:"ডোমেইনটি আগে যোগ করা হয়েছে।"});
- const item={id:Date.now().toString(36),domain,status:"pending",createdAt:new Date().toISOString()};
- hosting.domains.push(item);res.status(201).json({ok:true,item,note:"শুধু ডেমো রেকর্ড যোগ হয়েছে; ডোমেইন কেনা বা DNS পরিবর্তন হয়নি।"});
-});
-app.post("/api/hosting/mailboxes",hostingAuth,(req,res)=>{
- const email=String(req.body.email||"").trim().toLowerCase();
- const domain=email.split("@")[1];
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({error:"সঠিক ইমেইল ঠিকানা লিখুন।"});
- if(!hosting.domains.some(x=>x.domain===domain))return res.status(400).json({error:"আগে Domains অংশে ডোমেইন যোগ করুন।"});
- if(hosting.mailboxes.some(x=>x.email===email))return res.status(409).json({error:"এই mailbox রেকর্ড আগে আছে।"});
- const item={id:Date.now().toString(36),email,status:"requested",createdAt:new Date().toISOString()};
- hosting.mailboxes.push(item);res.status(201).json({ok:true,item,note:"শুধু অনুরোধের ডেমো রেকর্ড তৈরি হয়েছে; বাস্তব mailbox তৈরি হয়নি।"});
-});
-app.patch("/api/hosting/mailboxes/:id",hostingAuth,(req,res)=>{
- const item=hosting.mailboxes.find(x=>x.id===req.params.id);
- if(!item)return res.status(404).json({error:"Mailbox রেকর্ড পাওয়া যায়নি।"});
- if(!["active","suspended","requested"].includes(req.body.status))return res.status(400).json({error:"অবৈধ status।"});
- item.status=req.body.status;res.json({ok:true,item,note:"শুধু ডেমো status পরিবর্তন হয়েছে; provider account-এ কোনো পরিবর্তন হয়নি।"});
-});
+app.get("/api/hosting/status",mailryAuth,(req,res)=>res.json({
+ mode:process.env.MAILRY_API_KEY&&process.env.MAILRY_EMAIL_ID?"mailry-connected":"needs-setup",
+ provider:"Mailry",
+ providerConnected:!!(process.env.MAILRY_API_KEY&&process.env.MAILRY_EMAIL_ID),
+ mailboxConfigured:!!process.env.MAILRY_EMAIL_ID,
+ dashboard:"https://app.mailry.co",
+ webmail:"https://mail.mailry.co",
+ limits:"Free plan: 1 mailbox, 1 custom domain, 250 MB, 1,000 API emails/month (50/day).",
+ warning:"Mailry account, domain verification and mailbox must be created in Mailry dashboard. This app does not buy domains or create extra mailboxes."
+}));
 app.get("/health",(req,res)=>res.json({ok:true}));
 app.listen(process.env.PORT||3000,"0.0.0.0",()=>console.log("Smart Email Sender started"));
