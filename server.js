@@ -11,12 +11,14 @@ app.post("/api/send",upload.array("attachments",5),async(req,res)=>{
  try{
   if(!process.env.ADMIN_KEY||req.get("x-admin-key")!==process.env.ADMIN_KEY)
    return res.status(401).json({error:"ভুল অ্যাক্সেস কী।"});
-  const {to,cc,bcc,subject,message}=req.body;
+  const {to,cc,bcc,subject,message,fromName}=req.body;
   if(!to||!subject||!message)
    return res.status(400).json({error:"প্রাপক, বিষয় ও বার্তা পূরণ করুন।"});
   if(!process.env.RESEND_API_KEY)
    return res.status(503).json({error:"Render-এ RESEND_API_KEY সেট করুন।"});
-  const from=process.env.RESEND_FROM_EMAIL||process.env.MAIL_FROM||"Smart Email Sender <onboarding@resend.dev>";
+  // The Resend test sender address stays fixed; users may customize only its display name.
+  const safeName=String(fromName||"Saiful Ahmed").replace(/[<>\r\n"]/g,"").trim().slice(0,80)||"Saiful Ahmed";
+  const from=`${safeName} <onboarding@resend.dev>`;
   const payload={
    from,to:to.split(",").map(x=>x.trim()),
    subject,text:message,
