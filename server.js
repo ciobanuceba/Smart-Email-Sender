@@ -29,12 +29,18 @@ app.post("/api/send",upload.array("attachments",5),async(req,res)=>{
  try{
   if(!process.env.ADMIN_KEY||req.get("x-admin-key")!==process.env.ADMIN_KEY)
    return res.status(401).json({error:"ভুল অ্যাক্সেস কী।"});
-  const {to,cc,bcc,subject,message,fromName}=req.body;
+  const {to,cc,bcc,subject,message,fromName,fromEmail}=req.body;
   if(!to||!subject||!message)return res.status(400).json({error:"প্রাপক, বিষয় ও বার্তা পূরণ করুন।"});
   if(!process.env.RESEND_API_KEY)return res.status(503).json({error:"Render-এ RESEND_API_KEY সেট করুন।"});
+  const configuredFrom=process.env.MAIL_FROM||"onboarding@resend.dev";
+  const selectedFrom=String(fromEmail||configuredFrom).trim().toLowerCase();
+  const emailPattern=/^[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+$/;
+  const allowedDomain=configuredFrom.split("@")[1]?.toLowerCase();
+  if(!emailPattern.test(selectedFrom)||!allowedDomain||selectedFrom.split("@")[1]!==allowedDomain)
+   return res.status(400).json({error:"From Email অবশ্যই Render-এর MAIL_FROM-এ সেট করা verified domain-এর হতে হবে।"});
   const safeName=String(fromName||"Saiful Ahmed").replace(/[<>\\r\\n"]/g,"").trim().slice(0,80)||"Saiful Ahmed";
   const payload={
-   from:safeName+" <"+(process.env.MAIL_FROM||"onboarding@resend.dev")+">",
+   from:safeName+" <"+selectedFrom+">",
    to:to.split(",").map(x=>x.trim()),
    subject,
    text:message,
